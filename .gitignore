@@ -48,3 +48,6 @@ example
 # Ícones placeholder gerados no postinstall (scripts/gerar-icones.js)
 assets/images/icon.png
 assets/images/adaptive-icon.png
+
+# Configuração local do Claude Code (permissões por máquina)
+.claude/settings.local.json

@@ -79,7 +79,7 @@ export default function PerfilScreen() {
           ) : (
             <View className="gap-4">
               <View className="items-center rounded-xl bg-white p-6" style={sombraCard}>
-                <Avatar nome={profile?.nome} tamanho={72} />
+                <Avatar nome={profile?.nome} fotoUrl={profile?.foto_url} tamanho={72} />
                 <Text className="mt-3 text-xl font-bold text-ink">{profile?.nome ?? '—'}</Text>
                 {profile?.empresa ? (
                   <Text className="mt-0.5 text-base text-muted">{profile.empresa}</Text>

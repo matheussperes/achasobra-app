@@ -7,12 +7,15 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { formatarTelefone } from '@/lib/telefone'
 import { cores } from '@/lib/theme'
 import { cadastroSchema, type CadastroFormValues } from '@/lib/validations/auth'
 
 export default function CadastroScreen() {
   const router = useRouter()
+  const { refreshProfile } = useAuth()
   const [erroGeral, setErroGeral] = useState<string | null>(null)
 
   const {
@@ -21,12 +24,12 @@ export default function CadastroScreen() {
     formState: { errors, isSubmitting },
   } = useForm<CadastroFormValues>({
     resolver: zodResolver(cadastroSchema),
-    defaultValues: { email: '', senha: '', confirmarSenha: '' },
+    defaultValues: { email: '', whatsapp: '', senha: '', confirmarSenha: '' },
   })
 
   async function cadastrar(values: CadastroFormValues) {
     setErroGeral(null)
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: values.email,
       password: values.senha,
     })
@@ -39,7 +42,21 @@ export default function CadastroScreen() {
       }
       return
     }
+
     // Confirmação de e-mail está desabilitada: o signUp já loga o usuário.
+    // Grava o WhatsApp na linha de profiles criada pelo trigger, para o
+    // completar-perfil já vir pré-preenchido.
+    if (data.user) {
+      const { error: erroWhatsapp } = await supabase
+        .from('profiles')
+        .update({ whatsapp: values.whatsapp })
+        .eq('id', data.user.id)
+      if (erroWhatsapp) {
+        // Não bloqueia o fluxo: o completar-perfil exige o campo de novo
+        console.warn('[CADASTRO] Falha ao salvar WhatsApp inicial:', erroWhatsapp.message)
+      }
+      await refreshProfile()
+    }
     // O RouteGuard detecta perfil incompleto e leva para /completar-perfil.
   }
 
@@ -82,6 +99,21 @@ export default function CadastroScreen() {
                   autoCapitalize="none"
                   autoComplete="email"
                   placeholder="voce@exemplo.com"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="whatsapp"
+              render={({ field: { value, onChange, onBlur } }) => (
+                <Input
+                  label="WhatsApp"
+                  value={value}
+                  onChangeText={(texto) => onChange(formatarTelefone(texto))}
+                  onBlur={onBlur}
+                  erro={errors.whatsapp?.message}
+                  keyboardType="phone-pad"
+                  placeholder="(12) 99999-9999"
                 />
               )}
             />

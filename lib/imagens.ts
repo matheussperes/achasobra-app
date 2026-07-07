@@ -12,9 +12,12 @@ import { supabase } from '@/lib/supabase'
 export const MAX_FOTOS = 5
 export const MAX_DIMENSAO = 1600
 const MAX_BYTES = 1024 * 1024
-const QUALIDADES = [0.8, 0.6, 0.4]
+// Qualidade inicial 0.7 (decisão do PRD de unificação) com degraus de
+// fallback até a foto caber em ~1MB.
+const QUALIDADES = [0.7, 0.5, 0.35]
 
 export const BUCKET_ANUNCIOS = 'anuncios-imagens'
+export const BUCKET_AVATARES = 'avatares'
 
 export type FotoLocal = {
   /** uri local (file://) da foto escolhida no picker */
@@ -80,6 +83,25 @@ export async function uploadFotoAnuncio(
   if (error) throw error
 
   const { data } = supabase.storage.from(BUCKET_ANUNCIOS).getPublicUrl(path)
+  return data.publicUrl
+}
+
+/**
+ * Sobe a foto de perfil (já cortada em quadrado pelo picker) para o
+ * bucket público de avatares. Path: {user_id}/{timestamp}.webp — retorna
+ * a URL pública.
+ */
+export async function uploadAvatar(foto: FotoLocal, userId: string): Promise<string> {
+  const { base64 } = await comprimirFoto(foto)
+  const path = `${userId}/${Date.now()}.webp`
+
+  const { error } = await supabase.storage
+    .from(BUCKET_AVATARES)
+    .upload(path, decode(base64), { contentType: 'image/jpeg' })
+
+  if (error) throw error
+
+  const { data } = supabase.storage.from(BUCKET_AVATARES).getPublicUrl(path)
   return data.publicUrl
 }
 

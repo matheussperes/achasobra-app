@@ -6,15 +6,16 @@ export type Cidade = {
 export const ESTADOS_DISPONIVEIS = ['SP'] as const
 export type EstadoDisponivel = (typeof ESTADOS_DISPONIVEIS)[number]
 
+/** Nomes de exibição dos estados disponíveis */
+export const NOMES_ESTADOS: Record<EstadoDisponivel, string> = {
+  SP: 'São Paulo (SP)',
+}
+
+/** Cidades validadas para o MVP — expandir conforme a operação crescer */
 export const CIDADES_DISPONIVEIS: Cidade[] = [
   { nome: 'Taubaté', estado: 'SP' },
   { nome: 'Guaratinguetá', estado: 'SP' },
   { nome: 'Lorena', estado: 'SP' },
-  { nome: 'Tremembé', estado: 'SP' },
-  { nome: 'Pindamonhangaba', estado: 'SP' },
-  { nome: 'Roseira', estado: 'SP' },
-  { nome: 'Aparecida', estado: 'SP' },
-  { nome: 'Cachoeira Paulista', estado: 'SP' },
 ]
 
 export const CIDADE_DEFAULT: Cidade = CIDADES_DISPONIVEIS[0]
