@@ -48,6 +48,20 @@ sessões). Para o comportamento completo, gere uma dev build:
 npx expo run:android   # ou: npx expo run:ios
 ```
 
+## Deploy Web na Vercel
+
+O `vercel.json` já configura o build (`expo export --platform web` → pasta
+`dist`, com rewrite de SPA). Na Vercel, o projeto precisa apenas das
+variáveis de ambiente (Settings → Environment Variables):
+
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+
+São os mesmos valores usados no projeto web (lá com prefixo `NEXT_PUBLIC_`).
+Depois de salvar, faça um Redeploy. Para a recuperação de senha funcionar na
+Web, adicione `https://achasobra-app.vercel.app/auth/confirm` nas Redirect
+URLs do Supabase.
+
 ## Deep link de recuperação de senha
 
 O fluxo "Esqueci minha senha" envia um e-mail cujo link volta para o app via
