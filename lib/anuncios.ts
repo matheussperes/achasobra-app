@@ -1,0 +1,122 @@
+/**
+ * Tipos, constantes e helpers do domínio de anúncios.
+ *
+ * O select usa '*' de propósito (mesma decisão do app web): roundtrip
+ * garantido de toda coluna e resiliência quando uma coluna nova entra no
+ * banco antes do app atualizar.
+ */
+
+export const CATEGORIAS_ANUNCIO = ['MDF', 'MDP', 'Compensado', 'OSB', 'Outro'] as const
+export type CategoriaAnuncio = (typeof CATEGORIAS_ANUNCIO)[number]
+
+export type StatusAnuncio = 'disponivel' | 'vendido'
+
+export type Anuncio = {
+  id: string
+  user_id: string
+  nome_cor: string
+  categoria: string
+  /** altura/largura em cm, espessura em mm */
+  altura: number
+  largura: number
+  espessura: number
+  preco: number
+  imagens: string[]
+  status: StatusAnuncio
+  cidade: string | null
+  estado: string | null
+  marca: string | null
+  descricao: string | null
+  created_at: string
+  expira_em: string
+}
+
+/** Dados do vendedor embutidos via join anuncios → profiles */
+export type VendedorResumo = {
+  nome: string | null
+  empresa: string | null
+  whatsapp: string | null
+  cidade: string | null
+  estado: string | null
+}
+
+export type AnuncioComVendedor = Anuncio & {
+  vendedor: VendedorResumo | null
+}
+
+export const SELECT_ANUNCIO = '*'
+
+/** Mesmo select com o vendedor embutido (requer policy de SELECT em profiles) */
+export const SELECT_ANUNCIO_COM_VENDEDOR =
+  '*, vendedor:profiles(nome, empresa, whatsapp, cidade, estado)'
+
+/** Lembrete de expiração começa 7 dias antes */
+export const LIMIAR_LEMBRETE_DIAS = 7
+
+// ---------------------------------------------------------------------------
+// Helpers de expiração
+// ---------------------------------------------------------------------------
+
+export function diasAteExpirar(anuncio: Pick<Anuncio, 'expira_em'>): number {
+  const ms = new Date(anuncio.expira_em).getTime() - Date.now()
+  return Math.ceil(ms / (1000 * 60 * 60 * 24))
+}
+
+export function estaExpirado(anuncio: Pick<Anuncio, 'expira_em'>): boolean {
+  return diasAteExpirar(anuncio) <= 0
+}
+
+export function expiraEmBreve(anuncio: Pick<Anuncio, 'expira_em'>): boolean {
+  const dias = diasAteExpirar(anuncio)
+  return dias > 0 && dias <= LIMIAR_LEMBRETE_DIAS
+}
+
+// ---------------------------------------------------------------------------
+// Helpers de formatação
+// ---------------------------------------------------------------------------
+
+export function formatarPreco(preco: number): string {
+  // Intl no Hermes formata BRL corretamente, mas montamos manualmente para
+  // garantir o mesmo resultado em qualquer engine.
+  const [inteiro, decimal] = preco.toFixed(2).split('.')
+  const comMilhar = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `R$ ${comMilhar},${decimal}`
+}
+
+function formatarNumero(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(n).replace('.', ',')
+}
+
+/** Ex.: "120 × 60 cm · 15 mm" */
+export function formatarMedidas(
+  anuncio: Pick<Anuncio, 'altura' | 'largura' | 'espessura'>
+): string {
+  return `${formatarNumero(anuncio.altura)} × ${formatarNumero(anuncio.largura)} cm · ${formatarNumero(anuncio.espessura)} mm`
+}
+
+/** Tempo relativo em PT-BR: "agora há pouco", "há 3 h", "há 2 dias" */
+export function tempoRelativo(isoDate: string): string {
+  const ms = Date.now() - new Date(isoDate).getTime()
+  const minutos = Math.floor(ms / 60000)
+  if (minutos < 1) return 'agora há pouco'
+  if (minutos < 60) return `há ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  if (horas < 24) return `há ${horas} h`
+  const dias = Math.floor(horas / 24)
+  if (dias === 1) return 'há 1 dia'
+  if (dias < 30) return `há ${dias} dias`
+  const meses = Math.floor(dias / 30)
+  return meses === 1 ? 'há 1 mês' : `há ${meses} meses`
+}
+
+/**
+ * Monta o link do WhatsApp com mensagem pré-preenchida.
+ * O número salvo no perfil é a string mascarada "(12) 99999-9999" —
+ * limpamos para dígitos e prefixamos o DDI 55.
+ */
+export function linkWhatsApp(whatsapp: string, nomeCor: string): string {
+  const digits = whatsapp.replace(/\D/g, '')
+  const numero = digits.startsWith('55') ? digits : `55${digits}`
+  const mensagem = `Olá! Vi seu anúncio de sobra de MDF ${nomeCor} no AchaSobra e tenho interesse.`
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
+}

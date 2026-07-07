@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "AchaSobra",
+    "slug": "achasobra",
+    "scheme": "achasobra",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.mavicplanejados.achasobra",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.mavicplanejados.achasobra",
+      "adaptiveIcon": {
+        "backgroundColor": "#064E3B",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#064E3B"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O AchaSobra usa suas fotos para você anunciar sobras de MDF.",
+          "cameraPermission": "O AchaSobra usa a câmera para você fotografar sobras de MDF."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
