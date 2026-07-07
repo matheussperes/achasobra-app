@@ -1,16 +1,23 @@
 import { Feather } from '@expo/vector-icons'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Alert, Pressable, Text, View } from 'react-native'
 import { FotoPicker, type FotoForm } from '@/components/FotoPicker'
+import { PadraoAutocomplete } from '@/components/PadraoAutocomplete'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Picker } from '@/components/ui/Picker'
+import { Select } from '@/components/ui/Select'
 import { useAuth } from '@/contexts/AuthContext'
-import { CATEGORIAS_ANUNCIO, SELECT_ANUNCIO, type Anuncio } from '@/lib/anuncios'
+import {
+  CATEGORIAS_ANUNCIO,
+  ESPESSURAS_MDF,
+  SELECT_ANUNCIO,
+  type Anuncio,
+} from '@/lib/anuncios'
 import { removerFotosDoStorage, uploadFotoAnuncio } from '@/lib/imagens'
+import { buscarMarcas, MARCAS_MDF } from '@/lib/padroes'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
 import { anuncioSchema, paraNumero, type AnuncioFormValues } from '@/lib/validations/anuncio'
@@ -50,34 +57,57 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
     (anuncio?.imagens ?? []).map((url) => ({ tipo: 'remota' as const, url }))
   )
   const [salvando, setSalvando] = useState(false)
+  const [marcas, setMarcas] = useState<string[]>([...MARCAS_MDF])
+
+  // Marcas vêm do catálogo padroes_mdf; a lista estática cobre indisponibilidade
+  useEffect(() => {
+    let cancelado = false
+    void buscarMarcas().then((lista) => {
+      if (!cancelado && lista.length > 0) setMarcas(lista)
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [])
 
   const {
     control,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<AnuncioFormValues>({
     resolver: zodResolver(anuncioSchema),
     defaultValues: {
+      marca: anuncio?.marca ?? '',
       nome_cor: anuncio?.nome_cor ?? '',
+      padrao_id: anuncio?.padrao_id ?? null,
       categoria: anuncio?.categoria ?? 'MDF',
       altura: anuncio ? String(anuncio.altura).replace('.', ',') : '',
       largura: anuncio ? String(anuncio.largura).replace('.', ',') : '',
-      espessura: anuncio ? String(anuncio.espessura).replace('.', ',') : '',
+      espessura: anuncio ? String(anuncio.espessura) : '',
       preco: anuncio ? numeroParaMoedaInput(anuncio.preco) : '',
+      descricao: anuncio?.descricao ?? '',
     },
   })
+
+  const marcaSelecionada = watch('marca')
+  const descricao = watch('descricao')
 
   async function salvar(values: AnuncioFormValues) {
     if (!user || !profile) return
     setSalvando(true)
     try {
       const campos = {
+        marca: values.marca,
         nome_cor: values.nome_cor,
+        padrao_id: values.padrao_id,
         categoria: values.categoria,
         altura: paraNumero(values.altura),
         largura: paraNumero(values.largura),
         espessura: paraNumero(values.espessura),
         preco: paraNumero(values.preco),
+        descricao: values.descricao || null,
       }
 
       let salvo: Anuncio
@@ -160,16 +190,35 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
 
       <Controller
         control={control}
+        name="marca"
+        render={({ field: { value, onChange } }) => (
+          <Select
+            label="Marca do MDF *"
+            valor={value}
+            opcoes={marcas.map((m) => ({ label: m, value: m }))}
+            onSelecionar={(m) => {
+              onChange(m)
+              // trocar de marca invalida o padrão escolhido no catálogo
+              setValue('padrao_id', null)
+            }}
+            placeholder="Selecione a marca"
+            erro={errors.marca?.message}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
         name="nome_cor"
-        render={({ field: { value, onChange, onBlur } }) => (
-          <Input
-            label="Nome da cor *"
-            value={value}
-            onChangeText={onChange}
-            onBlur={onBlur}
+        render={({ field: { value, onChange } }) => (
+          <PadraoAutocomplete
+            marca={marcaSelecionada}
+            valor={value}
+            onChange={(nome, padraoId) => {
+              onChange(nome)
+              setValue('padrao_id', padraoId)
+            }}
             erro={errors.nome_cor?.message}
-            placeholder="Ex.: Branco TX, Freijó, Itapuã"
-            autoCapitalize="sentences"
           />
         )}
       />
@@ -178,10 +227,10 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
         control={control}
         name="categoria"
         render={({ field: { value, onChange } }) => (
-          <Picker
+          <Select
             label="Categoria *"
             valor={value}
-            opcoes={[...CATEGORIAS_ANUNCIO]}
+            opcoes={CATEGORIAS_ANUNCIO.map((c) => ({ label: c, value: c }))}
             onSelecionar={onChange}
             erro={errors.categoria?.message}
           />
@@ -230,15 +279,14 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
           <Controller
             control={control}
             name="espessura"
-            render={({ field: { value, onChange, onBlur } }) => (
-              <Input
-                label="Espessura (mm) *"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
+            render={({ field: { value, onChange } }) => (
+              <Select
+                label="Espessura *"
+                valor={value}
+                opcoes={ESPESSURAS_MDF.map((e) => ({ label: `${e} mm`, value: String(e) }))}
+                onSelecionar={onChange}
+                placeholder="mm"
                 erro={errors.espessura?.message}
-                keyboardType="decimal-pad"
-                placeholder="15"
               />
             )}
           />
@@ -261,6 +309,29 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
           />
         </View>
       </View>
+
+      <Controller
+        control={control}
+        name="descricao"
+        render={({ field: { value, onChange, onBlur } }) => (
+          <View>
+            <Input
+              label="Estado do material"
+              value={value}
+              onChangeText={onChange}
+              onBlur={onBlur}
+              erro={errors.descricao?.message}
+              multiline
+              numberOfLines={4}
+              maxLength={500}
+              textAlignVertical="top"
+              className="min-h-24 py-3"
+              placeholder="Descreva avarias, riscos, umidade, cortes já feitos… (opcional)"
+            />
+            <Text className="mt-1 self-end text-xs text-muted">{descricao.length}/500</Text>
+          </View>
+        )}
+      />
 
       <Pressable
         accessibilityRole="button"

@@ -9,6 +9,9 @@
 export const CATEGORIAS_ANUNCIO = ['MDF', 'MDP', 'Compensado', 'OSB', 'Outro'] as const
 export type CategoriaAnuncio = (typeof CATEGORIAS_ANUNCIO)[number]
 
+/** Espessuras de chapa padrão de mercado (mm) */
+export const ESPESSURAS_MDF = [6, 9, 12, 15, 18, 25] as const
+
 export type StatusAnuncio = 'disponivel' | 'vendido'
 
 export type Anuncio = {
@@ -26,6 +29,11 @@ export type Anuncio = {
   cidade: string | null
   estado: string | null
   marca: string | null
+  /**
+   * FK para padroes_mdf. Null = padrão personalizado (digitado fora do
+   * catálogo) ou anúncio anterior ao catálogo. nome_cor sempre guarda o nome.
+   */
+  padrao_id: string | null
   descricao: string | null
   created_at: string
   expira_em: string
@@ -38,6 +46,7 @@ export type VendedorResumo = {
   whatsapp: string | null
   cidade: string | null
   estado: string | null
+  foto_url: string | null
 }
 
 export type AnuncioComVendedor = Anuncio & {
@@ -48,7 +57,7 @@ export const SELECT_ANUNCIO = '*'
 
 /** Mesmo select com o vendedor embutido (requer policy de SELECT em profiles) */
 export const SELECT_ANUNCIO_COM_VENDEDOR =
-  '*, vendedor:profiles(nome, empresa, whatsapp, cidade, estado)'
+  '*, vendedor:profiles(nome, empresa, whatsapp, cidade, estado, foto_url)'
 
 /** Lembrete de expiração começa 7 dias antes */
 export const LIMIAR_LEMBRETE_DIAS = 7

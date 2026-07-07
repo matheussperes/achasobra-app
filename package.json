@@ -6,6 +6,7 @@
     "@expo/vector-icons": "^15.1.1",
     "@hookform/resolvers": "^5.4.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-picker/picker": "^2.11.4",
     "@supabase/supabase-js": "^2.110.0",
     "base64-arraybuffer": "^1.0.2",
     "expo": "~57.0.2",
@@ -48,7 +49,8 @@
     "ios": "expo start --ios",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node ./scripts/gerar-icones.js"
+    "postinstall": "node ./scripts/gerar-icones.js",
+    "web": "expo start --web"
   },
   "private": true
 }

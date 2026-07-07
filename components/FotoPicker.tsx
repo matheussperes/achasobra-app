@@ -32,7 +32,7 @@ export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
       mediaTypes: 'images',
       allowsMultipleSelection: true,
       selectionLimit: MAX_FOTOS - fotos.length,
-      quality: 1,
+      quality: 0.7,
     })
     if (resultado.canceled) return
     const novas: FotoForm[] = resultado.assets.map((a) => ({
@@ -48,7 +48,7 @@ export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
       Alert.alert('Permissão necessária', 'Autorize o uso da câmera para fotografar a sobra.')
       return
     }
-    const resultado = await ImagePicker.launchCameraAsync({ quality: 1 })
+    const resultado = await ImagePicker.launchCameraAsync({ quality: 0.7 })
     if (resultado.canceled) return
     const a = resultado.assets[0]
     onChange(

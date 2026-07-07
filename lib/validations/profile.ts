@@ -6,6 +6,11 @@ const telefoneOpcional = z
   .string()
   .refine((val) => val === '' || telefoneValido(val), { message: 'Telefone inválido' })
 
+const whatsappObrigatorio = z
+  .string()
+  .min(1, { message: 'Informe o seu WhatsApp' })
+  .refine(telefoneValido, { message: 'WhatsApp inválido — use (XX) 9XXXX-XXXX' })
+
 export const profileSchema = z
   .object({
     nome: z
@@ -15,7 +20,7 @@ export const profileSchema = z
       .max(100, { message: 'Máximo de 100 caracteres' }),
     empresa: z.string().trim().max(100, { message: 'Máximo de 100 caracteres' }),
     telefone: telefoneOpcional,
-    whatsapp: telefoneOpcional,
+    whatsapp: whatsappObrigatorio,
     estado: z
       .string()
       .refine((val) => (ESTADOS_DISPONIVEIS as readonly string[]).includes(val), {

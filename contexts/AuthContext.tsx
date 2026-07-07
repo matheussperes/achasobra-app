@@ -28,11 +28,13 @@ export type Profile = {
   estado: string | null
   telefone: string | null
   whatsapp: string | null
+  foto_url: string | null
   created_at: string | null
 }
 
 /** Colunas lidas do banco — manter em sincronia com o tipo Profile */
-const SELECT_PROFILE = 'id, nome, empresa, cidade, estado, telefone, whatsapp, created_at'
+const SELECT_PROFILE =
+  'id, nome, empresa, cidade, estado, telefone, whatsapp, foto_url, created_at'
 
 type AuthContextValue = {
   /** Usuário autenticado, null se não logado */

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { FlatList, RefreshControl, Text, View } from 'react-native'
+import { RefreshControl, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { AnuncioCard } from '@/components/AnuncioCard'
 import { CitySelector } from '@/components/CitySelector'
@@ -16,6 +16,9 @@ import { cores } from '@/lib/theme'
  * Marketplace — sobras disponíveis na cidade do filtro global.
  * Anúncios expirados (expira_em <= agora) nunca aparecem, mesmo com
  * status 'disponivel' (camada 1 do anti-fantasma).
+ *
+ * Grid responsivo (universal): 2 colunas no mobile, 3 no md, 4 no lg —
+ * via flex-wrap + larguras percentuais do NativeWind.
  */
 export default function MarketplaceScreen() {
   const { cidade, estado } = useCityFilter()
@@ -68,7 +71,7 @@ export default function MarketplaceScreen() {
       {anuncios === null ? (
         <View className="flex-row flex-wrap gap-3 p-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <View key={i} className="w-[47%]">
+            <View key={i} className="w-[48%] md:w-[31%] lg:w-[23%]">
               <Skeleton className="aspect-square w-full rounded-xl" />
               <Skeleton className="mt-2 h-4 w-3/4" />
               <Skeleton className="mt-1.5 h-4 w-1/2" />
@@ -79,16 +82,12 @@ export default function MarketplaceScreen() {
         <EmptyState
           icone="wifi-off"
           titulo="Não deu para carregar"
-          descricao="Confira sua conexão e puxe para atualizar."
+          descricao="Confira sua conexão e tente de novo."
           acao={<Button titulo="Tentar de novo" variante="outline" onPress={() => void aoAtualizar()} />}
         />
-      ) : (
-        <FlatList
-          data={anuncios}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          columnWrapperClassName="gap-3 px-4"
-          contentContainerClassName="gap-3 py-4 pb-8 flex-grow"
+      ) : anuncios.length === 0 ? (
+        <ScrollView
+          contentContainerClassName="flex-grow"
           refreshControl={
             <RefreshControl
               refreshing={atualizando}
@@ -97,41 +96,51 @@ export default function MarketplaceScreen() {
               colors={[cores.verdeEscuro]}
             />
           }
-          ListHeaderComponent={
-            anuncios.length > 0 ? (
-              <View className="px-4 pb-1">
-                <Text className="text-lg font-bold text-ink">
-                  Sobras em {cidade}/{estado}
-                </Text>
-                <Text className="mt-0.5 text-xs text-muted">
-                  {anuncios.length}{' '}
-                  {anuncios.length === 1 ? 'anúncio disponível' : 'anúncios disponíveis'}
-                </Text>
-              </View>
-            ) : null
-          }
-          ListEmptyComponent={
-            <EmptyState
-              icone="package"
-              titulo={`Nenhuma sobra em ${cidade} por enquanto`}
-              descricao="Seja o primeiro a anunciar — outros marceneiros da região vão ver a sua sobra aqui."
-              acao={
-                <Button
-                  titulo="Seja o primeiro a anunciar!"
-                  onPress={() => router.push('/(app)/meus-anuncios/novo')}
-                />
-              }
+        >
+          <EmptyState
+            icone="package"
+            titulo={`Nenhuma sobra em ${cidade} por enquanto`}
+            descricao="Seja o primeiro a anunciar — outros marceneiros da região vão ver a sua sobra aqui."
+            acao={
+              <Button
+                titulo="Seja o primeiro a anunciar!"
+                onPress={() => router.push('/(app)/meus-anuncios/novo')}
+              />
+            }
+          />
+        </ScrollView>
+      ) : (
+        <ScrollView
+          contentContainerClassName="py-4 pb-8"
+          refreshControl={
+            <RefreshControl
+              refreshing={atualizando}
+              onRefresh={() => void aoAtualizar()}
+              tintColor={cores.verdeEscuro}
+              colors={[cores.verdeEscuro]}
             />
           }
-          renderItem={({ item }) => (
-            <View className="max-w-[48%] flex-1">
-              <AnuncioCard
-                anuncio={item}
-                onPress={() => router.push(`/(app)/marketplace/${item.id}`)}
-              />
-            </View>
-          )}
-        />
+        >
+          <View className="px-4 pb-3">
+            <Text className="text-lg font-bold text-ink">
+              Sobras em {cidade}/{estado}
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted">
+              {anuncios.length}{' '}
+              {anuncios.length === 1 ? 'anúncio disponível' : 'anúncios disponíveis'}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap gap-3 px-4">
+            {anuncios.map((anuncio) => (
+              <View key={anuncio.id} className="w-[48%] md:w-[31%] lg:w-[23%]">
+                <AnuncioCard
+                  anuncio={anuncio}
+                  onPress={() => router.push(`/(app)/marketplace/${anuncio.id}`)}
+                />
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       )}
     </View>
   )

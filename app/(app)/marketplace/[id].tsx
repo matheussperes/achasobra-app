@@ -189,9 +189,16 @@ export default function AnuncioDetalheScreen() {
             <LinhaInfo rotulo="Espessura" valor={`${anuncio.espessura} mm`} />
           </View>
 
+          {anuncio.descricao ? (
+            <View className="rounded-xl bg-white p-4" style={sombraCard}>
+              <Text className="mb-1 text-sm font-semibold text-ink">Estado do material</Text>
+              <Text className="text-sm leading-5 text-muted">{anuncio.descricao}</Text>
+            </View>
+          ) : null}
+
           {vendedor ? (
             <View className="flex-row items-center gap-3 rounded-xl bg-white p-4" style={sombraCard}>
-              <Avatar nome={vendedor.nome} tamanho={48} />
+              <Avatar nome={vendedor.nome} fotoUrl={vendedor.foto_url} tamanho={48} />
               <View className="flex-1">
                 <Text className="text-base font-semibold text-ink">
                   {vendedor.nome ?? 'Marceneiro'}
