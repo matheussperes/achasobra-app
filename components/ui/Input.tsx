@@ -8,13 +8,22 @@ type InputProps = TextInputProps & {
   erro?: string
   /** Mostra o olhinho de exibir/ocultar senha */
   senha?: boolean
+  /** Ícone fixo à esquerda (ex.: lupa numa busca) */
+  iconeEsquerda?: keyof typeof Feather.glyphMap
 }
 
 /**
  * Campo de texto padrão: label em cima, borda arredondada de 8px,
  * mensagem de erro embaixo e toggle de visibilidade para senhas.
  */
-export function Input({ label, erro, senha = false, className = '', ...props }: InputProps) {
+export function Input({
+  label,
+  erro,
+  senha = false,
+  iconeEsquerda,
+  className = '',
+  ...props
+}: InputProps) {
   const [oculta, setOculta] = useState(senha)
 
   return (
@@ -23,12 +32,17 @@ export function Input({ label, erro, senha = false, className = '', ...props }: 
         <Text className="mb-1.5 text-sm font-medium text-ink">{label}</Text>
       ) : null}
       <View className="relative">
+        {iconeEsquerda ? (
+          <View className="absolute left-4 top-0 h-12 items-center justify-center">
+            <Feather name={iconeEsquerda} size={18} color={cores.textoSecundario} />
+          </View>
+        ) : null}
         <TextInput
           placeholderTextColor={cores.inativo}
           secureTextEntry={oculta}
           className={`min-h-12 rounded-lg border bg-white px-4 text-base text-ink ${
             erro ? 'border-red-500' : 'border-stone-300'
-          } ${senha ? 'pr-12' : ''} ${className}`}
+          } ${senha ? 'pr-12' : ''} ${iconeEsquerda ? 'pl-11' : ''} ${className}`}
           {...props}
         />
         {senha ? (
