@@ -87,13 +87,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mountedRef.current) return
 
       const newUser = session?.user ?? null
       setUser(newUser)
 
       if (newUser) {
+        // Volta pra loading=true em toda troca real de sessão (login,
+        // sessão inicial persistida) — sem isso, o guard de rotas decide
+        // o destino com o `profile` antigo (null, de antes do login) até
+        // o fetch abaixo terminar, e manda o usuário pra completar-perfil
+        // por engano antes de corrigir sozinho pro marketplace. Exceção:
+        // TOKEN_REFRESHED é silencioso e não deve piscar a splash screen
+        // pra quem já está navegando no app.
+        if (event !== 'TOKEN_REFRESHED') {
+          setLoading(true)
+        }
         // Fetch FORA do callback para não competir com o lock interno do
         // Supabase auth. Await direto aqui deadlocka signInWithPassword
         // e signOut (antipattern documentado pelo Supabase).

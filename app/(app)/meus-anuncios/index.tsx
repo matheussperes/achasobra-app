@@ -80,7 +80,7 @@ export default function MeusAnunciosScreen() {
             titulo="Novo anúncio"
             icone={<Feather name="plus" size={18} color="#FFFFFF" />}
             className="min-h-11 px-4"
-            onPress={() => router.push('/(app)/novo-anuncio')}
+            onPress={() => router.push('/(app)/anunciar')}
           />
         </View>
       </SafeAreaView>
@@ -109,7 +109,7 @@ export default function MeusAnunciosScreen() {
               icone="tag"
               titulo="Você ainda não anunciou nada"
               descricao="Aquela sobra parada no canto da marcenaria pode virar dinheiro. Anuncie em menos de um minuto."
-              acao={<Button titulo="Anunciar sobra" onPress={() => router.push('/(app)/novo-anuncio')} />}
+              acao={<Button titulo="Anunciar sobra" onPress={() => router.push('/(app)/anunciar')} />}
             />
           }
           renderItem={({ item }) => (
