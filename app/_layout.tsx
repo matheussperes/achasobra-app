@@ -7,6 +7,7 @@ import { ActivityIndicator, Text, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { CityFilterProvider } from '@/contexts/CityFilterContext'
+import { UnidadeProvider } from '@/contexts/UnidadeContext'
 import { cores } from '@/lib/theme'
 
 /**
@@ -74,15 +75,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <CityFilterProvider>
-          <StatusBar style="light" />
-          <RouteGuard>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: cores.creme },
-              }}
-            />
-          </RouteGuard>
+          <UnidadeProvider>
+            <StatusBar style="light" />
+            <RouteGuard>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: cores.creme },
+                }}
+              />
+            </RouteGuard>
+          </UnidadeProvider>
         </CityFilterProvider>
       </AuthProvider>
     </SafeAreaProvider>

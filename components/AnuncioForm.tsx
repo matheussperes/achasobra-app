@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Alert, Pressable, Text, View } from 'react-native'
 import { FotoPicker, type FotoForm } from '@/components/FotoPicker'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { useAuth } from '@/contexts/AuthContext'
+import { useUnidade } from '@/contexts/UnidadeContext'
 import {
   CATEGORIAS_ANUNCIO,
   ESPESSURAS_MDF,
@@ -20,7 +21,8 @@ import { removerFotosDoStorage, uploadFotoAnuncio } from '@/lib/imagens'
 import { buscarMarcas, MARCAS_MDF } from '@/lib/padroes'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
-import { anuncioSchema, paraNumero, type AnuncioFormValues } from '@/lib/validations/anuncio'
+import { converterCmParaExibicao, converterExibicaoParaCm } from '@/lib/unidade'
+import { criarAnuncioSchema, paraNumero, type AnuncioFormValues } from '@/lib/validations/anuncio'
 
 type AnuncioFormProps = {
   /** Anúncio existente para edição; undefined = criação */
@@ -52,6 +54,7 @@ function numeroParaMoedaInput(n: number): string {
  */
 export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
   const { user, profile } = useAuth()
+  const { unidade } = useUnidade()
   const router = useRouter()
   const [fotos, setFotos] = useState<FotoForm[]>(
     (anuncio?.imagens ?? []).map((url) => ({ tipo: 'remota' as const, url }))
@@ -70,6 +73,10 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
     }
   }, [])
 
+  // O schema valida o limite físico (1000cm) na MESMA unidade da tela —
+  // recriar quando `unidade` muda.
+  const schema = useMemo(() => criarAnuncioSchema(unidade), [unidade])
+
   const {
     control,
     handleSubmit,
@@ -77,14 +84,19 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
     setValue,
     formState: { errors },
   } = useForm<AnuncioFormValues>({
-    resolver: zodResolver(anuncioSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       marca: anuncio?.marca ?? '',
       nome_cor: anuncio?.nome_cor ?? '',
       padrao_id: anuncio?.padrao_id ?? null,
       categoria: anuncio?.categoria ?? 'MDF',
-      altura: anuncio ? String(anuncio.altura).replace('.', ',') : '',
-      largura: anuncio ? String(anuncio.largura).replace('.', ',') : '',
+      // altura/largura vêm do banco em cm — exibidas na unidade atual
+      altura: anuncio
+        ? String(converterCmParaExibicao(anuncio.altura, unidade)).replace('.', ',')
+        : '',
+      largura: anuncio
+        ? String(converterCmParaExibicao(anuncio.largura, unidade)).replace('.', ',')
+        : '',
       espessura: anuncio ? String(anuncio.espessura) : '',
       preco: anuncio ? numeroParaMoedaInput(anuncio.preco) : '',
       descricao: anuncio?.descricao ?? '',
@@ -103,8 +115,9 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
         nome_cor: values.nome_cor,
         padrao_id: values.padrao_id,
         categoria: values.categoria,
-        altura: paraNumero(values.altura),
-        largura: paraNumero(values.largura),
+        // volta pra cm (unidade de armazenamento) antes de salvar
+        altura: converterExibicaoParaCm(paraNumero(values.altura), unidade),
+        largura: converterExibicaoParaCm(paraNumero(values.largura), unidade),
         espessura: paraNumero(values.espessura),
         preco: paraNumero(values.preco),
         descricao: values.descricao || null,
@@ -244,13 +257,13 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
             name="altura"
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
-                label="Altura (cm) *"
+                label={`Altura (${unidade}) *`}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
                 erro={errors.altura?.message}
                 keyboardType="decimal-pad"
-                placeholder="120"
+                placeholder={unidade === 'mm' ? '1200' : '120'}
               />
             )}
           />
@@ -261,13 +274,13 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
             name="largura"
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
-                label="Largura (cm) *"
+                label={`Largura (${unidade}) *`}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
                 erro={errors.largura?.message}
                 keyboardType="decimal-pad"
-                placeholder="60"
+                placeholder={unidade === 'mm' ? '600' : '60'}
               />
             )}
           />

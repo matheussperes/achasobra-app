@@ -10,18 +10,19 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { sombraCard } from '@/components/ui/sombra'
+import { useUnidade } from '@/contexts/UnidadeContext'
 import {
   SELECT_ANUNCIO,
   diasAteExpirar,
   estaExpirado,
   expiraEmBreve,
-  formatarMedidas,
   formatarPreco,
   tempoRelativo,
   type Anuncio,
 } from '@/lib/anuncios'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
+import { formatarMedidasComUnidade } from '@/lib/unidade'
 
 function LinhaInfo({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -36,6 +37,7 @@ function LinhaInfo({ rotulo, valor }: { rotulo: string; valor: string }) {
 export default function MeuAnuncioDetalheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const { unidade } = useUnidade()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const [anuncio, setAnuncio] = useState<Anuncio | null>(null)
@@ -194,7 +196,7 @@ export default function MeuAnuncioDetalheScreen() {
           <View className="rounded-xl bg-white px-4 py-2" style={sombraCard}>
             <LinhaInfo rotulo="Categoria" valor={anuncio.categoria} />
             <View className="h-px bg-stone-100" />
-            <LinhaInfo rotulo="Dimensões" valor={formatarMedidas(anuncio)} />
+            <LinhaInfo rotulo="Dimensões" valor={formatarMedidasComUnidade(anuncio, unidade)} />
             <View className="h-px bg-stone-100" />
             <LinhaInfo rotulo="Cidade" valor={`${anuncio.cidade}/${anuncio.estado}`} />
           </View>

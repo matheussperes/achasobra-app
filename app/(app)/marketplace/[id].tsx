@@ -17,9 +17,9 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { sombraCard } from '@/components/ui/sombra'
+import { useUnidade } from '@/contexts/UnidadeContext'
 import {
   SELECT_ANUNCIO_COM_VENDEDOR,
-  formatarMedidas,
   formatarPreco,
   linkWhatsApp,
   tempoRelativo,
@@ -27,6 +27,7 @@ import {
 } from '@/lib/anuncios'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
+import { formatarMedidasComUnidade } from '@/lib/unidade'
 
 function LinhaInfo({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -41,6 +42,7 @@ function LinhaInfo({ rotulo, valor }: { rotulo: string; valor: string }) {
 export default function AnuncioDetalheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const { unidade } = useUnidade()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const [anuncio, setAnuncio] = useState<AnuncioComVendedor | null>(null)
@@ -184,9 +186,7 @@ export default function AnuncioDetalheScreen() {
                 <View className="h-px bg-stone-100" />
               </>
             ) : null}
-            <LinhaInfo rotulo="Dimensões" valor={formatarMedidas(anuncio)} />
-            <View className="h-px bg-stone-100" />
-            <LinhaInfo rotulo="Espessura" valor={`${anuncio.espessura} mm`} />
+            <LinhaInfo rotulo="Dimensões" valor={formatarMedidasComUnidade(anuncio, unidade)} />
           </View>
 
           {anuncio.descricao ? (

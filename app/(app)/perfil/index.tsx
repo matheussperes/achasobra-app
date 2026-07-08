@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ProfileForm } from '@/components/ProfileForm'
+import { UnidadeToggle } from '@/components/UnidadeToggle'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -93,6 +94,14 @@ export default function PerfilScreen() {
                 <LinhaPerfil icone="phone" rotulo="Telefone" valor={profile?.telefone} />
                 <View className="h-px bg-stone-100" />
                 <LinhaPerfil icone="message-circle" rotulo="WhatsApp" valor={profile?.whatsapp} />
+              </View>
+
+              <View className="rounded-xl bg-white p-4" style={sombraCard}>
+                <Text className="mb-3 text-sm font-semibold text-ink">Unidade de medida</Text>
+                <UnidadeToggle />
+                <Text className="mt-2 text-xs text-muted">
+                  Como as dimensões dos anúncios aparecem pra você.
+                </Text>
               </View>
 
               <View className="gap-3">

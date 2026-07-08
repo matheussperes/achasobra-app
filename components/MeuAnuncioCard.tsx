@@ -3,15 +3,16 @@ import { Image } from 'expo-image'
 import { Pressable, Text, View } from 'react-native'
 import { Badge } from '@/components/ui/Badge'
 import { sombraCard } from '@/components/ui/sombra'
+import { useUnidade } from '@/contexts/UnidadeContext'
 import {
   diasAteExpirar,
   estaExpirado,
   expiraEmBreve,
-  formatarMedidas,
   formatarPreco,
   type Anuncio,
 } from '@/lib/anuncios'
 import { cores } from '@/lib/theme'
+import { formatarMedidasComUnidade } from '@/lib/unidade'
 
 type MeuAnuncioCardProps = {
   anuncio: Anuncio
@@ -31,6 +32,7 @@ function StatusBadge({ anuncio }: { anuncio: Anuncio }) {
 
 /** Card horizontal da lista "Meus Anúncios", com ação rápida de vendido. */
 export function MeuAnuncioCard({ anuncio, onPress, onMarcarVendido }: MeuAnuncioCardProps) {
+  const { unidade } = useUnidade()
   const foto = anuncio.imagens[0]
 
   return (
@@ -56,7 +58,7 @@ export function MeuAnuncioCard({ anuncio, onPress, onMarcarVendido }: MeuAnuncio
             <StatusBadge anuncio={anuncio} />
           </View>
           <Text numberOfLines={1} className="text-xs text-muted">
-            {formatarMedidas(anuncio)}
+            {formatarMedidasComUnidade(anuncio, unidade)}
           </Text>
           <Text className="text-base font-bold text-brand">{formatarPreco(anuncio.preco)}</Text>
         </View>
