@@ -49,3 +49,14 @@ export function formatarMedidasComUnidade(
   const espessura = formatarNumero(converterEspessuraParaExibicao(medidas.espessura, unidade))
   return `${altura} × ${largura} ${unidade} · ${espessura} ${unidade}`
 }
+
+/** Ex.: "120 x 60 x 1.8 cm" — os 3 valores num sufixo só, pro destaque da tela de detalhe. */
+export function formatarDimensoesDestaque(
+  medidas: { altura: number; largura: number; espessura: number },
+  unidade: UnidadeMedida
+): string {
+  const altura = formatarNumero(converterCmParaExibicao(medidas.altura, unidade))
+  const largura = formatarNumero(converterCmParaExibicao(medidas.largura, unidade))
+  const espessura = formatarNumero(converterEspessuraParaExibicao(medidas.espessura, unidade))
+  return `${altura} x ${largura} x ${espessura} ${unidade}`
+}

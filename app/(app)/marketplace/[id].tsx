@@ -27,18 +27,13 @@ import {
 } from '@/lib/anuncios'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
-import { formatarMedidasComUnidade } from '@/lib/unidade'
+import { formatarDimensoesDestaque } from '@/lib/unidade'
 
-function LinhaInfo({ rotulo, valor }: { rotulo: string; valor: string }) {
-  return (
-    <View className="flex-row items-center justify-between py-2.5">
-      <Text className="text-sm text-muted">{rotulo}</Text>
-      <Text className="text-sm font-semibold text-ink">{valor}</Text>
-    </View>
-  )
-}
-
-/** Detalhe do anúncio: carrossel de fotos, dados da chapa, vendedor e CTA. */
+/**
+ * Detalhe do anúncio, layout estilo e-commerce (Mercado Livre):
+ * carrossel → título com marca → dimensões em destaque → preço grande →
+ * card do vendedor com local de retirada → CTA de WhatsApp → descrição.
+ */
 export default function AnuncioDetalheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
@@ -109,49 +104,44 @@ export default function AnuncioDetalheScreen() {
 
   const fotos = anuncio.imagens
   const vendedor = anuncio.vendedor
+  const titulo = `${anuncio.categoria} ${anuncio.nome_cor}${anuncio.marca ? ` - ${anuncio.marca}` : ''}`
 
   return (
     <View className="flex-1 bg-cream">
       <ScrollView contentContainerClassName="pb-32">
-        {/* Carrossel de fotos com botão de voltar sobreposto */}
+        {/* Carrossel de fotos com indicador de paginação e voltar sobrepostos */}
         <View>
           {fotos.length > 0 ? (
-            <>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) =>
-                  setFotoAtual(Math.round(e.nativeEvent.contentOffset.x / width))
-                }
-              >
-                {fotos.map((url) => (
-                  <Image
-                    key={url}
-                    source={{ uri: url }}
-                    style={{ width, aspectRatio: 1 }}
-                    contentFit="cover"
-                  />
-                ))}
-              </ScrollView>
-              {fotos.length > 1 ? (
-                <View className="absolute bottom-3 w-full flex-row justify-center gap-1.5">
-                  {fotos.map((url, i) => (
-                    <View
-                      key={url}
-                      className={`h-2 rounded-full ${
-                        i === fotoAtual ? 'w-5 bg-white' : 'w-2 bg-white/50'
-                      }`}
-                    />
-                  ))}
-                </View>
-              ) : null}
-            </>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) =>
+                setFotoAtual(Math.round(e.nativeEvent.contentOffset.x / width))
+              }
+            >
+              {fotos.map((url) => (
+                <Image
+                  key={url}
+                  source={{ uri: url }}
+                  style={{ width, aspectRatio: 1 }}
+                  contentFit="cover"
+                />
+              ))}
+            </ScrollView>
           ) : (
             <View style={{ width, aspectRatio: 1 }} className="items-center justify-center bg-brand">
               <MaterialCommunityIcons name="texture-box" size={72} color={cores.creme} />
             </View>
           )}
+
+          {fotos.length > 1 ? (
+            <View className="absolute bottom-3 right-3 rounded-full bg-black/50 px-2.5 py-1">
+              <Text className="text-xs font-semibold text-white">
+                {fotoAtual + 1}/{fotos.length}
+              </Text>
+            </View>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"
@@ -165,37 +155,24 @@ export default function AnuncioDetalheScreen() {
         </View>
 
         <View className="gap-4 p-4">
+          {/* Bloco de título */}
           <View>
-            <View className="flex-row items-start justify-between gap-3">
-              <Text className="flex-1 text-2xl font-extrabold text-ink">{anuncio.nome_cor}</Text>
-              <Text className="text-2xl font-extrabold text-brand">
-                {formatarPreco(anuncio.preco)}
-              </Text>
-            </View>
-            <Text className="mt-1 text-sm text-muted">
-              {anuncio.cidade}/{anuncio.estado} · {tempoRelativo(anuncio.created_at)}
+            <Text className="text-xs font-medium uppercase tracking-wide text-brand-action">
+              1 unidade disponível
+            </Text>
+            <Text className="mt-1 text-xl font-extrabold leading-6 text-ink">{titulo}</Text>
+            <Text className="mt-2 text-base font-semibold text-ink">
+              {formatarDimensoesDestaque(anuncio, unidade)}
+            </Text>
+            <Text className="mt-1 text-xs text-muted">
+              publicado {tempoRelativo(anuncio.created_at)}
             </Text>
           </View>
 
-          <View className="rounded-xl bg-white px-4 py-2" style={sombraCard}>
-            <LinhaInfo rotulo="Categoria" valor={anuncio.categoria} />
-            <View className="h-px bg-stone-100" />
-            {anuncio.marca ? (
-              <>
-                <LinhaInfo rotulo="Marca" valor={anuncio.marca} />
-                <View className="h-px bg-stone-100" />
-              </>
-            ) : null}
-            <LinhaInfo rotulo="Dimensões" valor={formatarMedidasComUnidade(anuncio, unidade)} />
-          </View>
+          {/* Preço em destaque */}
+          <Text className="text-3xl font-extrabold text-brand">{formatarPreco(anuncio.preco)}</Text>
 
-          {anuncio.descricao ? (
-            <View className="rounded-xl bg-white p-4" style={sombraCard}>
-              <Text className="mb-1 text-sm font-semibold text-ink">Estado do material</Text>
-              <Text className="text-sm leading-5 text-muted">{anuncio.descricao}</Text>
-            </View>
-          ) : null}
-
+          {/* Card do vendedor com local de retirada */}
           {vendedor ? (
             <View className="flex-row items-center gap-3 rounded-xl bg-white p-4" style={sombraCard}>
               <Avatar nome={vendedor.nome} fotoUrl={vendedor.foto_url} tamanho={48} />
@@ -206,10 +183,21 @@ export default function AnuncioDetalheScreen() {
                 {vendedor.empresa ? (
                   <Text className="text-sm text-muted">{vendedor.empresa}</Text>
                 ) : null}
-                <Text className="text-sm text-muted">
-                  {vendedor.cidade}/{vendedor.estado}
-                </Text>
+                <View className="mt-0.5 flex-row items-center gap-1">
+                  <Feather name="map-pin" size={12} color={cores.textoSecundario} />
+                  <Text className="text-sm text-muted">
+                    Retirada em {vendedor.cidade}/{vendedor.estado}
+                  </Text>
+                </View>
               </View>
+            </View>
+          ) : null}
+
+          {/* Descrição */}
+          {anuncio.descricao ? (
+            <View className="rounded-xl bg-white p-4" style={sombraCard}>
+              <Text className="mb-1 text-sm font-semibold text-ink">Descrição</Text>
+              <Text className="text-sm leading-5 text-muted">{anuncio.descricao}</Text>
             </View>
           ) : null}
         </View>

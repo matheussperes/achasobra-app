@@ -133,13 +133,17 @@ export function linkDoAnuncio(anuncioId: string): string {
  */
 export function linkWhatsApp(
   whatsapp: string,
-  anuncio: Pick<Anuncio, 'id' | 'nome_cor' | 'categoria' | 'altura' | 'largura' | 'espessura' | 'preco'>
+  anuncio: Pick<
+    Anuncio,
+    'id' | 'nome_cor' | 'categoria' | 'marca' | 'altura' | 'largura' | 'espessura' | 'cidade'
+  >
 ): string {
   const digits = whatsapp.replace(/\D/g, '')
   const numero = digits.startsWith('55') ? digits : `55${digits}`
+  const marca = anuncio.marca ? ` ${anuncio.marca}` : ''
   const mensagem =
-    `Olá! Vi seu anúncio no AchaSobra: ${anuncio.categoria} ${anuncio.nome_cor}, ` +
-    `${formatarMedidas(anuncio)}, por ${formatarPreco(anuncio.preco)}. Ainda está disponível? ` +
+    `Olá! Vi seu anúncio no AchaSobra: ${anuncio.categoria} ${anuncio.nome_cor}${marca} ` +
+    `de ${formatarMedidas(anuncio)}. Ainda está disponível para retirada em ${anuncio.cidade}? ` +
     `${linkDoAnuncio(anuncio.id)}`
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
 }
