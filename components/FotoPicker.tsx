@@ -1,7 +1,9 @@
 import { Feather } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
+import { useState } from 'react'
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
+import { ActionSheet } from '@/components/ui/ActionSheet'
 import { MAX_FOTOS, type FotoLocal } from '@/lib/imagens'
 import { cores } from '@/lib/theme'
 
@@ -21,6 +23,7 @@ type FotoPickerProps = {
 /** Grid de até 5 fotos com botões de adicionar (câmera/galeria) e remover. */
 export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
   const podeAdicionar = fotos.length < MAX_FOTOS
+  const [menuAberto, setMenuAberto] = useState(false)
 
   async function adicionarDaGaleria() {
     const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -59,14 +62,6 @@ export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
     )
   }
 
-  function escolherOrigem() {
-    Alert.alert('Adicionar foto', 'De onde vem a foto da sobra?', [
-      { text: 'Tirar foto', onPress: () => void adicionarDaCamera() },
-      { text: 'Escolher da galeria', onPress: () => void adicionarDaGaleria() },
-      { text: 'Cancelar', style: 'cancel' },
-    ])
-  }
-
   function remover(indice: number) {
     onChange(fotos.filter((_, i) => i !== indice))
   }
@@ -99,7 +94,7 @@ export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Adicionar foto"
-            onPress={escolherOrigem}
+            onPress={() => setMenuAberto(true)}
             className="h-24 w-24 items-center justify-center rounded-xl border-2 border-dashed border-stone-300 bg-stone-100 active:bg-stone-200"
           >
             <Feather name="camera" size={24} color={cores.textoSecundario} />
@@ -107,6 +102,30 @@ export function FotoPicker({ fotos, onChange }: FotoPickerProps) {
           </Pressable>
         ) : null}
       </ScrollView>
+
+      <ActionSheet
+        visivel={menuAberto}
+        titulo="De onde vem a foto da sobra?"
+        onFechar={() => setMenuAberto(false)}
+        opcoes={[
+          {
+            label: 'Tirar foto',
+            icone: 'camera',
+            onPress: () => {
+              setMenuAberto(false)
+              void adicionarDaCamera()
+            },
+          },
+          {
+            label: 'Escolher da galeria',
+            icone: 'image',
+            onPress: () => {
+              setMenuAberto(false)
+              void adicionarDaGaleria()
+            },
+          },
+        ]}
+      />
     </View>
   )
 }

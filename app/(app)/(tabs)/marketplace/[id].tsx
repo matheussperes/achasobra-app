@@ -73,7 +73,7 @@ export default function AnuncioDetalheScreen() {
 
   function abrirWhatsApp() {
     if (!anuncio?.vendedor?.whatsapp) return
-    const url = linkWhatsApp(anuncio.vendedor.whatsapp, anuncio.nome_cor)
+    const url = linkWhatsApp(anuncio.vendedor.whatsapp, anuncio)
     Linking.openURL(url).catch(() => {
       Alert.alert('WhatsApp indisponível', 'Não foi possível abrir o WhatsApp neste aparelho.')
     })

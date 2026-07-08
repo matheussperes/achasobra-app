@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { AnuncioForm } from '@/components/AnuncioForm'
 import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { SELECT_ANUNCIO, type Anuncio } from '@/lib/anuncios'
 import { removerFotosDoStorage } from '@/lib/imagens'
@@ -26,6 +27,7 @@ export default function EditarAnuncioScreen() {
   const [anuncio, setAnuncio] = useState<Anuncio | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [excluindo, setExcluindo] = useState(false)
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
 
   useEffect(() => {
     let cancelado = false
@@ -50,18 +52,6 @@ export default function EditarAnuncioScreen() {
       cancelado = true
     }
   }, [id])
-
-  function confirmarExclusao() {
-    if (!anuncio) return
-    Alert.alert(
-      'Excluir anúncio',
-      `Tem certeza que quer excluir "${anuncio.nome_cor}"? Essa ação não tem volta.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', style: 'destructive', onPress: () => void excluir() },
-      ]
-    )
-  }
 
   async function excluir() {
     if (!anuncio) return
@@ -124,12 +114,23 @@ export default function EditarAnuncioScreen() {
                 variante="destructive"
                 loading={excluindo}
                 icone={<Feather name="trash-2" size={18} color="#FFFFFF" />}
-                onPress={confirmarExclusao}
+                onPress={() => setConfirmandoExclusao(true)}
               />
             </View>
           </ScrollView>
         )}
       </KeyboardAvoidingView>
+
+      <ConfirmDialog
+        visivel={confirmandoExclusao}
+        titulo="Excluir anúncio"
+        mensagem={`Tem certeza que quer excluir "${anuncio?.nome_cor}"? Essa ação não tem volta.`}
+        textoConfirmar="Excluir"
+        destrutivo
+        loading={excluindo}
+        onConfirmar={() => void excluir()}
+        onCancelar={() => setConfirmandoExclusao(false)}
+      />
     </View>
   )
 }

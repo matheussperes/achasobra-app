@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { EmptyState } from '@/components/EmptyState'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { sombraCard } from '@/components/ui/sombra'
 import {
@@ -40,6 +41,8 @@ export default function MeuAnuncioDetalheScreen() {
   const [anuncio, setAnuncio] = useState<Anuncio | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [fotoAtual, setFotoAtual] = useState(0)
+  const [confirmando, setConfirmando] = useState(false)
+  const [marcandoVendido, setMarcandoVendido] = useState(false)
 
   useFocusEffect(
     useCallback(() => {
@@ -67,30 +70,21 @@ export default function MeuAnuncioDetalheScreen() {
     }, [id])
   )
 
-  function confirmarVendido() {
-    if (!anuncio) return
-    Alert.alert(
-      'Marcar como vendido',
-      `Confirma que a sobra "${anuncio.nome_cor}" foi vendida? Ela sai do marketplace.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Marcar vendido', onPress: () => void marcarVendido() },
-      ]
-    )
-  }
-
   async function marcarVendido() {
     if (!anuncio) return
+    setMarcandoVendido(true)
     const { error } = await supabase
       .from('anuncios')
       .update({ status: 'vendido' })
       .eq('id', anuncio.id)
+    setMarcandoVendido(false)
 
     if (error) {
       Alert.alert('Erro', 'Não foi possível atualizar o anúncio. Tente novamente.')
       return
     }
     setAnuncio({ ...anuncio, status: 'vendido' })
+    setConfirmando(false)
   }
 
   if (carregando) {
@@ -216,12 +210,22 @@ export default function MeuAnuncioDetalheScreen() {
               <Button
                 titulo="Marcar como vendido"
                 icone={<MaterialCommunityIcons name="check-circle-outline" size={20} color="#FFFFFF" />}
-                onPress={confirmarVendido}
+                onPress={() => setConfirmando(true)}
               />
             ) : null}
           </View>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        visivel={confirmando}
+        titulo="Marcar como vendido"
+        mensagem={`Confirma que a sobra "${anuncio.nome_cor}" foi vendida? Ela sai do marketplace.`}
+        textoConfirmar="Marcar vendido"
+        loading={marcandoVendido}
+        onConfirmar={() => void marcarVendido()}
+        onCancelar={() => setConfirmando(false)}
+      />
     </View>
   )
 }

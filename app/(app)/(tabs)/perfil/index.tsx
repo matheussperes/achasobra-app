@@ -1,17 +1,11 @@
 import { Feather } from '@expo/vector-icons'
 import { useState } from 'react'
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native'
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ProfileForm } from '@/components/ProfileForm'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { sombraCard } from '@/components/ui/sombra'
 import { useAuth } from '@/contexts/AuthContext'
 import { cores } from '@/lib/theme'
@@ -45,12 +39,14 @@ function LinhaPerfil({
 export default function PerfilScreen() {
   const { user, profile, signOut } = useAuth()
   const [modo, setModo] = useState<'view' | 'edit'>('view')
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false)
+  const [saindo, setSaindo] = useState(false)
 
-  function confirmarSaida() {
-    Alert.alert('Sair da conta', 'Tem certeza que quer sair?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void signOut() },
-    ])
+  async function sair() {
+    setSaindo(true)
+    await signOut()
+    setSaindo(false)
+    setConfirmandoSaida(false)
   }
 
   return (
@@ -111,13 +107,24 @@ export default function PerfilScreen() {
                   variante="ghost"
                   classNameTexto="text-red-600"
                   icone={<Feather name="log-out" size={18} color={cores.erro} />}
-                  onPress={confirmarSaida}
+                  onPress={() => setConfirmandoSaida(true)}
                 />
               </View>
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ConfirmDialog
+        visivel={confirmandoSaida}
+        titulo="Sair da conta"
+        mensagem="Tem certeza que quer sair?"
+        textoConfirmar="Sair"
+        destrutivo
+        loading={saindo}
+        onConfirmar={() => void sair()}
+        onCancelar={() => setConfirmandoSaida(false)}
+      />
     </View>
   )
 }

@@ -14,13 +14,13 @@ export default function NovoAnuncioScreen() {
         <View className="flex-row items-center gap-2 px-2 pb-3 pt-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Voltar"
+            accessibilityLabel="Fechar"
             onPress={() =>
               router.canGoBack() ? router.back() : router.replace('/(app)/meus-anuncios')
             }
             className="h-11 w-11 items-center justify-center rounded-full active:bg-emerald-950"
           >
-            <Feather name="arrow-left" size={22} color={cores.creme} />
+            <Feather name="x" size={24} color={cores.creme} />
           </Pressable>
           <Text className="text-xl font-extrabold text-cream">Anunciar sobra</Text>
         </View>

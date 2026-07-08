@@ -118,14 +118,28 @@ export function tempoRelativo(isoDate: string): string {
   return meses === 1 ? 'há 1 mês' : `há ${meses} meses`
 }
 
+const WEB_URL_PADRAO = 'https://achasobra-app.vercel.app'
+
+/** URL pública da página do anúncio (versão web), usada na mensagem do WhatsApp. */
+export function linkDoAnuncio(anuncioId: string): string {
+  const base = process.env.EXPO_PUBLIC_WEB_URL || WEB_URL_PADRAO
+  return `${base}/marketplace/${anuncioId}`
+}
+
 /**
  * Monta o link do WhatsApp com mensagem pré-preenchida.
  * O número salvo no perfil é a string mascarada "(12) 99999-9999" —
  * limpamos para dígitos e prefixamos o DDI 55.
  */
-export function linkWhatsApp(whatsapp: string, nomeCor: string): string {
+export function linkWhatsApp(
+  whatsapp: string,
+  anuncio: Pick<Anuncio, 'id' | 'nome_cor' | 'categoria' | 'altura' | 'largura' | 'espessura' | 'preco'>
+): string {
   const digits = whatsapp.replace(/\D/g, '')
   const numero = digits.startsWith('55') ? digits : `55${digits}`
-  const mensagem = `Olá! Vi seu anúncio de sobra de MDF ${nomeCor} no AchaSobra e tenho interesse.`
+  const mensagem =
+    `Olá! Vi seu anúncio no AchaSobra: ${anuncio.categoria} ${anuncio.nome_cor}, ` +
+    `${formatarMedidas(anuncio)}, por ${formatarPreco(anuncio.preco)}. Ainda está disponível? ` +
+    `${linkDoAnuncio(anuncio.id)}`
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
 }

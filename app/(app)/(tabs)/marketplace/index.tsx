@@ -104,7 +104,7 @@ export default function MarketplaceScreen() {
             acao={
               <Button
                 titulo="Seja o primeiro a anunciar!"
-                onPress={() => router.push('/(app)/meus-anuncios/novo')}
+                onPress={() => router.push('/(app)/novo-anuncio')}
               />
             }
           />
