@@ -169,27 +169,23 @@ Com token de A (dono da empresa_A):
   nome/WhatsApp/cidade (conferir via SQL Editor).
 - Criar anúncio com 2 fotos → aparecem; path no Storage começa com o
   `empresa_id`.
-- Editar anúncio antigo (pré-migração) trocando uma foto → a antiga some
-  do bucket (ponte de DELETE) e a nova entra no path novo.
-- Excluir anúncio antigo → imagens antigas somem (ponte).
+- Editar um anúncio trocando uma foto → a antiga some do bucket e a nova
+  entra; excluir o anúncio → as fotos somem (confere que o DELETE por
+  `eh_membro_pasta` funciona de ponta a ponta).
 - Detalhe de anúncio de outra conta → botão WhatsApp abre com o número
   certo; anúncio de empresa sem WhatsApp mostra o fallback.
 - Meus Anúncios lista disponíveis + vendidos, como hoje.
 
 ---
 
-## 4. Pergunta aberta (bloqueia só a seção 10 do SQL)
+## 4. Imagens antigas — DECIDIDO (opção zero, até o fim)
 
-**Imagens antigas dos 9 anúncios** — o SQL foi escrito com a opção
-conservadora (b): ponte `OR pasta = auth.uid()` **apenas no DELETE**.
-Alternativas:
-
-- **(zero)** Matheus apaga os anúncios de teste pela UI ANTES de aplicar
-  → não sobra imagem antiga; a ponte pode sair do SQL (ou ficar,
-  inofensiva).
-- **(a)** Mover os arquivos para os paths novos: exige script via API de
-  Storage com service role (UPDATE direto em `storage.objects` não é
-  suportado/seguro) + reescrever `anuncios.imagens`. Mais peças móveis
-  para 9 registros de teste — não recomendo.
-- **(b)** Ponte no DELETE (como está no arquivo): uma linha, sem risco,
-  removível na Fase 7. **Recomendada** se os anúncios de teste ficarem.
+Registro da decisão: antes de aplicar a migração, Matheus apaga os 9
+anúncios de teste pela UI **e** os 9 arquivos do bucket
+`anuncios-imagens` pelo Dashboard (o Storage browser roda com service
+role — ignora RLS, não precisa de script nem de policy). Bucket vazio ⇒
+**a ponte `OR pasta = auth.uid()` foi REMOVIDA do SQL** — zero
+superfície legada, e o backfill de `anuncios` vira no-op seguro (a
+guarda continua no arquivo, inofensiva). O bucket `avatares` (1 arquivo)
+não é tocado. Isso agora é o pré-requisito nº 2 no cabeçalho do
+`006_empresas.sql`.

@@ -11,8 +11,11 @@
 --
 -- PRÉ-REQUISITOS ANTES DE RODAR:
 --   1. Backup feito (Dashboard → Database → Backups).
---   2. Decisão sobre as imagens antigas do Storage tomada (ver seção 10 —
---      a ponte de DELETE embutida cobre o cenário conservador).
+--   2. Anúncios de teste apagados pela UI E os arquivos do bucket
+--      anuncios-imagens apagados pelo Dashboard (Storage browser roda com
+--      service role, ignora RLS). Bucket vazio ⇒ zero superfície legada,
+--      sem ponte nas policies, e o backfill de anuncios vira no-op seguro.
+--      O bucket `avatares` NÃO é tocado.
 --
 -- CONTEXTO: o app Next.js legado foi aposentado (Fase 0.5). O único
 -- cliente do banco é o app Expo. Por isso NÃO existe aqui o trigger de
@@ -247,8 +250,17 @@ CREATE TRIGGER profiles_sync_empresa
 -- 7. Proteção do dono — trigger, não policy nem CHECK.
 --    Policy não impede o PRÓPRIO dono de se deletar (ele passa no eh_dono);
 --    CHECK não enxerga DELETE. O trigger fecha os dois casos.
+--
+--    A linha do dono é IMUTÁVEL para clientes autenticados: além de não
+--    remover/rebaixar, também não pode trocar user_id (seria transferir a
+--    posse por UPDATE, contornando a regra de que transferência exige
+--    função dedicada) nem empresa_id (moveria o dono de empresa, deixando
+--    a original acéfala).
+--
 --    Exceção: operações administrativas (service role / SQL Editor) têm
---    auth.uid() NULL e passam — deleção administrativa é consciente.
+--    auth.uid() NULL e passam — sem isso, deletar um usuário pelo
+--    Dashboard falharia no CASCADE de empresa_membros (trigger não é RLS:
+--    service role NÃO pula trigger).
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.protege_dono()
@@ -268,8 +280,16 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF OLD.papel = 'dono' AND NEW.papel IS DISTINCT FROM 'dono' THEN
-    RAISE EXCEPTION 'O dono da empresa não pode ser rebaixado';
+  IF OLD.papel = 'dono' THEN
+    IF NEW.papel IS DISTINCT FROM 'dono' THEN
+      RAISE EXCEPTION 'O dono da empresa não pode ser rebaixado';
+    END IF;
+    IF NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+      RAISE EXCEPTION 'Transferência de posse não é permitida por UPDATE direto';
+    END IF;
+    IF NEW.empresa_id IS DISTINCT FROM OLD.empresa_id THEN
+      RAISE EXCEPTION 'O vínculo do dono não pode mudar de empresa';
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -359,13 +379,9 @@ CREATE POLICY "Membro exclui anúncios da empresa"
 --     Novo path usado pelo app (Passo 1.2): {empresa_id}/{anuncio_id}/....
 --     Leitura pública não muda. Bucket `avatares` NÃO muda (avatar é pessoal).
 --
---     ⚠️ PONTE nas policies de DELETE: as imagens antigas moram em
---     {user_id}/... — sem a cláusula OR, o criador não conseguiria apagar
---     as fotos dos próprios anúncios antigos, e o removerFotosDoStorage do
---     app trata falha como não-fatal (órfãs silenciosas). A ponte é só no
---     DELETE (nada faz UPDATE in-place de objeto, e INSERT novo já nasce
---     no path de empresa). Remover quando as imagens antigas deixarem de
---     existir (Fase 7 ou limpeza manual dos anúncios de teste).
+--     SEM ponte legada: pré-requisito nº 2 do cabeçalho garante bucket
+--     vazio antes desta migração (anúncios de teste + arquivos apagados
+--     pelo Dashboard, que roda com service role e ignora RLS).
 -- ----------------------------------------------------------------------------
 
 DROP POLICY "anuncios-imagens: upload na propria pasta"   ON storage.objects;
@@ -390,10 +406,7 @@ CREATE POLICY "anuncios-imagens: exclui da empresa"
   ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'anuncios-imagens'
-    AND (
-      public.eh_membro_pasta((storage.foldername(name))[1])
-      OR (storage.foldername(name))[1] = auth.uid()::text  -- PONTE (ver acima)
-    )
+    AND public.eh_membro_pasta((storage.foldername(name))[1])
   );
 
 COMMIT;
