@@ -25,6 +25,7 @@ import {
   tempoRelativo,
   type AnuncioComVendedor,
 } from '@/lib/anuncios'
+import { getWhatsAppDaEmpresa } from '@/lib/empresas'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
 import { formatarDimensoesDestaque } from '@/lib/unidade'
@@ -41,6 +42,7 @@ export default function AnuncioDetalheScreen() {
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const [anuncio, setAnuncio] = useState<AnuncioComVendedor | null>(null)
+  const [whatsappEmpresa, setWhatsappEmpresa] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [fotoAtual, setFotoAtual] = useState(0)
 
@@ -58,7 +60,13 @@ export default function AnuncioDetalheScreen() {
         console.error('[ANUNCIO] Erro ao carregar detalhe:', error)
         setAnuncio(null)
       } else {
-        setAnuncio(data as unknown as AnuncioComVendedor)
+        const carregado = data as unknown as AnuncioComVendedor
+        setAnuncio(carregado)
+        // O número NÃO vem no payload do anúncio — só via a função única
+        // (que vira RPC com trava de contatos na Fase 3, sem tocar aqui).
+        const numero = await getWhatsAppDaEmpresa(carregado.empresa_id)
+        if (cancelado) return
+        setWhatsappEmpresa(numero)
       }
       setCarregando(false)
     }
@@ -69,8 +77,8 @@ export default function AnuncioDetalheScreen() {
   }, [id])
 
   function abrirWhatsApp() {
-    if (!anuncio?.vendedor?.whatsapp) return
-    const url = linkWhatsApp(anuncio.vendedor.whatsapp, anuncio)
+    if (!anuncio || !whatsappEmpresa) return
+    const url = linkWhatsApp(whatsappEmpresa, anuncio)
     Linking.openURL(url).catch(() => {
       Alert.alert('WhatsApp indisponível', 'Não foi possível abrir o WhatsApp neste aparelho.')
     })
@@ -104,6 +112,7 @@ export default function AnuncioDetalheScreen() {
 
   const fotos = anuncio.imagens
   const vendedor = anuncio.vendedor
+  const empresaDoAnuncio = anuncio.empresa
   const titulo = `${anuncio.categoria} ${anuncio.nome_cor}${anuncio.marca ? ` - ${anuncio.marca}` : ''}`
 
   return (
@@ -186,7 +195,8 @@ export default function AnuncioDetalheScreen() {
                 <View className="mt-0.5 flex-row items-center gap-1">
                   <Feather name="map-pin" size={12} color={cores.textoSecundario} />
                   <Text className="text-sm text-muted">
-                    Retirada em {vendedor.cidade}/{vendedor.estado}
+                    Retirada em {empresaDoAnuncio?.cidade ?? vendedor.cidade}/
+                    {empresaDoAnuncio?.estado ?? vendedor.estado}
                   </Text>
                 </View>
               </View>
@@ -208,7 +218,7 @@ export default function AnuncioDetalheScreen() {
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}
         className="absolute bottom-0 w-full border-t border-stone-200 bg-white px-4 pt-3"
       >
-        {vendedor?.whatsapp ? (
+        {whatsappEmpresa ? (
           <Button
             titulo="Falar no WhatsApp"
             icone={<MaterialCommunityIcons name="whatsapp" size={22} color="#FFFFFF" />}

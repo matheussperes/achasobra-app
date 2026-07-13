@@ -65,16 +65,18 @@ async function comprimirFoto(foto: FotoLocal): Promise<Comprimida> {
 
 /**
  * Comprime e sobe uma foto para o bucket público.
- * Path: {user_id}/{anuncio_id}/{timestamp}.webp — retorna a URL pública.
+ * Path: {empresa_id}/{anuncio_id}/{timestamp}.webp — a RLS do bucket
+ * autoriza escrita por eh_membro(pasta), então qualquer membro da
+ * empresa consegue subir/apagar as fotos dos anúncios dela.
  */
 export async function uploadFotoAnuncio(
   foto: FotoLocal,
-  userId: string,
+  empresaId: string,
   anuncioId: string,
   indice: number
 ): Promise<string> {
   const { base64 } = await comprimirFoto(foto)
-  const path = `${userId}/${anuncioId}/${Date.now()}-${indice}.webp`
+  const path = `${empresaId}/${anuncioId}/${Date.now()}-${indice}.webp`
 
   const { error } = await supabase.storage
     .from(BUCKET_ANUNCIOS)

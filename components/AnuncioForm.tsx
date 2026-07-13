@@ -53,7 +53,7 @@ function numeroParaMoedaInput(n: number): string {
  * novas são adicionadas ao final.
  */
 export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
-  const { user, profile } = useAuth()
+  const { user, profile, empresa } = useAuth()
   const { unidade } = useUnidade()
   const router = useRouter()
   const [fotos, setFotos] = useState<FotoForm[]>(
@@ -108,6 +108,12 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
 
   async function salvar(values: AnuncioFormValues) {
     if (!user || !profile) return
+    if (!empresa) {
+      // Não deveria acontecer (trigger de signup garante empresa), mas se
+      // acontecer o INSERT falharia na RLS — melhor um erro claro.
+      Alert.alert('Erro', 'Não foi possível identificar a sua empresa. Saia e entre de novo.')
+      return
+    }
     setSalvando(true)
     try {
       const campos = {
@@ -143,9 +149,13 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
       .from('anuncios')
       .insert({
         ...campos,
+        // user_id = autoria (quem criou); empresa_id = posse. Cidade/estado
+        // vêm da EMPRESA — herdar do profile do criador viraria bug quando
+        // houver funcionário morando em outra cidade.
         user_id: user!.id,
-        cidade: profile!.cidade,
-        estado: profile!.estado,
+        empresa_id: empresa!.id,
+        cidade: empresa!.cidade,
+        estado: empresa!.estado,
         imagens: [],
       })
       .select(SELECT_ANUNCIO)
@@ -192,7 +202,7 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
     for (let i = 0; i < locais.length; i++) {
       const f = locais[i]
       if (f.tipo !== 'local') continue
-      urls.push(await uploadFotoAnuncio(f.foto, user!.id, anuncioId, i))
+      urls.push(await uploadFotoAnuncio(f.foto, empresa!.id, anuncioId, i))
     }
     return urls
   }
@@ -353,8 +363,9 @@ export function AnuncioForm({ anuncio, onSalvo }: AnuncioFormProps) {
       >
         <View>
           <Text className="text-sm font-medium text-ink">Cidade do anúncio</Text>
+          {/* Fonte real é a empresa (idêntica ao perfil durante a ponte da Fase 1) */}
           <Text className="mt-0.5 text-sm text-muted">
-            {profile?.cidade}/{profile?.estado} — herdada do seu perfil
+            {empresa?.cidade ?? profile?.cidade}/{empresa?.estado ?? profile?.estado} — herdada do seu perfil
           </Text>
         </View>
         <View className="flex-row items-center gap-1">

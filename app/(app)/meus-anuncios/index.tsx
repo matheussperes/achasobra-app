@@ -13,9 +13,9 @@ import { SELECT_ANUNCIO, type Anuncio } from '@/lib/anuncios'
 import { supabase } from '@/lib/supabase'
 import { cores } from '@/lib/theme'
 
-/** Lista dos anúncios do usuário logado, com ação rápida de vendido. */
+/** Lista dos anúncios da EMPRESA do usuário, com ação rápida de vendido. */
 export default function MeusAnunciosScreen() {
-  const { user } = useAuth()
+  const { empresa } = useAuth()
   const router = useRouter()
   const [anuncios, setAnuncios] = useState<Anuncio[] | null>(null)
   const [atualizando, setAtualizando] = useState(false)
@@ -23,11 +23,13 @@ export default function MeusAnunciosScreen() {
   const [marcandoVendido, setMarcandoVendido] = useState(false)
 
   const carregar = useCallback(async () => {
-    if (!user) return
+    if (!empresa) return
+    // Filtra pela empresa, não pelo user_id: com funcionários, todos os
+    // membros veem (e gerenciam) os anúncios da marcenaria.
     const { data, error } = await supabase
       .from('anuncios')
       .select(SELECT_ANUNCIO)
-      .eq('user_id', user.id)
+      .eq('empresa_id', empresa.id)
       .order('created_at', { ascending: false })
 
     if (error) {
@@ -36,7 +38,7 @@ export default function MeusAnunciosScreen() {
       return
     }
     setAnuncios((data ?? []) as Anuncio[])
-  }, [user])
+  }, [empresa])
 
   useFocusEffect(
     useCallback(() => {

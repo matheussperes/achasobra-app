@@ -16,7 +16,10 @@ export type StatusAnuncio = 'disponivel' | 'vendido'
 
 export type Anuncio = {
   id: string
+  /** Quem fisicamente criou (proveniência, imutável). Posse é da empresa. */
   user_id: string
+  /** Empresa dona do anúncio — contato, cidade e permissões vêm dela */
+  empresa_id: string
   nome_cor: string
   categoria: string
   /** altura/largura em cm, espessura em mm */
@@ -39,25 +42,37 @@ export type Anuncio = {
   expira_em: string
 }
 
-/** Dados do vendedor embutidos via join anuncios → profiles */
+/**
+ * Dados de quem criou, embutidos via join anuncios → profiles.
+ * SEM whatsapp de propósito: o número de contato é o da EMPRESA e só é
+ * lido via getWhatsAppDaEmpresa() (lib/empresas.ts) — regra da Fase 3.
+ */
 export type VendedorResumo = {
   nome: string | null
   empresa: string | null
-  whatsapp: string | null
   cidade: string | null
   estado: string | null
   foto_url: string | null
 }
 
+/** Empresa dona, embutida via join anuncios → empresas (sem whatsapp — idem). */
+export type EmpresaDoAnuncio = {
+  id: string
+  nome: string | null
+  cidade: string | null
+  estado: string | null
+}
+
 export type AnuncioComVendedor = Anuncio & {
   vendedor: VendedorResumo | null
+  empresa: EmpresaDoAnuncio | null
 }
 
 export const SELECT_ANUNCIO = '*'
 
-/** Mesmo select com o vendedor embutido (requer policy de SELECT em profiles) */
+/** Select do detalhe: criador (exibição) + empresa dona (contato/retirada) */
 export const SELECT_ANUNCIO_COM_VENDEDOR =
-  '*, vendedor:profiles(nome, empresa, whatsapp, cidade, estado, foto_url)'
+  '*, vendedor:profiles(nome, empresa, cidade, estado, foto_url), empresa:empresas(id, nome, cidade, estado)'
 
 /** Lembrete de expiração começa 7 dias antes */
 export const LIMIAR_LEMBRETE_DIAS = 7

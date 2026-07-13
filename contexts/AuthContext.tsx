@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { fetchEmpresaDoUsuario, type Empresa } from '@/lib/empresas'
 import { supabase } from '@/lib/supabase'
 
 export type Profile = {
@@ -41,12 +42,14 @@ type AuthContextValue = {
   user: User | null
   /** Perfil na tabela profiles, null se não logado ou sem perfil */
   profile: Profile | null
-  /** true enquanto a sessão inicial e o profile não foram resolvidos */
+  /** Empresa do usuário (todo usuário tem uma — trigger de signup) */
+  empresa: Empresa | null
+  /** true enquanto sessão inicial + profile + empresa não foram resolvidos */
   loading: boolean
   /** true quando nome e cidade estão preenchidos no banco */
   profileCompleto: boolean
   signOut: () => Promise<void>
-  /** Recarrega o profile do banco — usar após editar dados do perfil */
+  /** Recarrega profile e empresa do banco — usar após editar o perfil */
   refreshProfile: () => Promise<void>
 }
 
@@ -55,6 +58,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [empresa, setEmpresa] = useState<Empresa | null>(null)
   const [loading, setLoading] = useState(true)
   const mountedRef = useRef(true)
 
@@ -78,8 +82,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = await supabase.auth.getSession()
     const userId = data.session?.user.id
     if (!userId) return
+    // Recarrega os dois juntos: a sincronia profile→empresa do banco muda
+    // a empresa quando o dono edita o perfil.
     const p = await fetchProfile(userId)
-    if (mountedRef.current) setProfile(p)
+    const e = await fetchEmpresaDoUsuario(userId)
+    if (mountedRef.current) {
+      setProfile(p)
+      setEmpresa(e)
+    }
   }, [fetchProfile])
 
   useEffect(() => {
@@ -109,13 +119,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // e signOut (antipattern documentado pelo Supabase).
         setTimeout(async () => {
           const p = await fetchProfile(newUser.id)
+          const e = await fetchEmpresaDoUsuario(newUser.id)
           if (mountedRef.current) {
             setProfile(p)
+            setEmpresa(e)
             setLoading(false)
           }
         }, 0)
       } else {
         setProfile(null)
+        setEmpresa(null)
         setLoading(false)
       }
     })
@@ -141,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, profileCompleto, signOut, refreshProfile }}
+      value={{ user, profile, empresa, loading, profileCompleto, signOut, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>
