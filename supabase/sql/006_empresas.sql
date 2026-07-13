@@ -324,6 +324,10 @@ CREATE POLICY "Membro vê os membros da empresa"
   ON public.empresa_membros FOR SELECT TO authenticated
   USING (public.eh_membro(empresa_id));
 
+-- NOTA PARA A FASE 4 (convites): esta policy cobre o dono convidando.
+-- O ACEITE do convite pelo funcionário é auto-inserção — não passa aqui.
+-- Vai exigir uma function SECURITY DEFINER (ex.: aceitar_convite(token))
+-- que valida o convite e insere por fora da RLS. Não é um .insert() direto.
 CREATE POLICY "Dono adiciona membros"
   ON public.empresa_membros FOR INSERT TO authenticated
   WITH CHECK (public.eh_dono(empresa_id));
@@ -369,6 +373,34 @@ CREATE POLICY "Membro edita anúncios da empresa"
   ON public.anuncios FOR UPDATE TO authenticated
   USING (public.eh_membro(empresa_id))
   WITH CHECK (public.eh_membro(empresa_id));
+
+-- user_id é dado de PROVENIÊNCIA (quem fisicamente criou) e não pode ser
+-- reatribuído por UPDATE. A policy acima não alcança isso: WITH CHECK só
+-- enxerga o valor novo, não compara com o antigo — imutabilidade de campo
+-- é trabalho de trigger (mesma razão do protege_dono, seção 7). Sem este
+-- trigger, qualquer membro poderia reescrever a autoria de um anúncio da
+-- empresa para um UUID arbitrário.
+CREATE OR REPLACE FUNCTION public.protege_autoria_anuncio()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW; -- operação administrativa (service role / SQL Editor)
+  END IF;
+
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    RAISE EXCEPTION 'user_id do anúncio não pode ser alterado por UPDATE';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER anuncios_protege_autoria
+  BEFORE UPDATE ON public.anuncios
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protege_autoria_anuncio();
 
 CREATE POLICY "Membro exclui anúncios da empresa"
   ON public.anuncios FOR DELETE TO authenticated

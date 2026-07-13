@@ -145,6 +145,7 @@ script). Todas as chamadas com `apikey` + `Authorization: Bearer <token_A>`:
 | 8 | Storage: DELETE de objeto em `<empresa_B>/...` | 0 objetos removidos |
 | 9 | `GET /rest/v1/anuncios?status=eq.disponivel` | feed inclui anúncio de B ✅ (é o marketplace) |
 | 10 | A marca o próprio anúncio como vendido e refaz o GET de Meus Anúncios (`empresa_id=eq.<empresa_A>`) | o vendido **aparece** (regressão do "Dono lê próprios anúncios") |
+| 11 | `PATCH /rest/v1/anuncios?id=eq.<anuncio_A>` body `{"user_id":"<uuid arbitrário>"}` — no anúncio da **própria** empresa | **erro** `user_id do anúncio não pode ser alterado por UPDATE` (trigger `anuncios_protege_autoria`; não é vazamento entre empresas — é integridade de proveniência, por isso testa na própria) |
 
 Atenção ao formato dos "bloqueios": PostgREST devolve **0 linhas** para
 UPDATE/DELETE barrados por USING (não é erro!) — o teste verifica o count,
