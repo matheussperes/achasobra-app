@@ -6,10 +6,11 @@
 > está pronto agora, pendências e histórico recente → consultar
 > `AchaSobra_App_Status.md`.
 >
-> Este é o repositório **nativo** (React Native / Expo). O app web
-> original vive em `github.com/matheussperes/achasobra` e continua em
-> produção — os dois consomem o **mesmo backend Supabase**, sem migração
-> de dados nem período de transição: são duas frentes paralelas.
+> Este é o repositório **nativo** (React Native / Expo), hoje o **único
+> cliente ativo** do backend Supabase. O app web original
+> (`github.com/matheussperes/achasobra`) foi aposentado (Fase 0.5 da
+> migração de empresas) e não escreve mais no banco — ele existe só como
+> referência histórica de código/lógica.
 
 ---
 
@@ -96,6 +97,7 @@ CityFilterProvider > UnidadeProvider > RouteGuard > Stack`.
 
 - `supabase.ts` — cliente singleton (ver §5.2)
 - `anuncios.ts` — tipo `Anuncio`, categorias, espessuras, formatação, link do WhatsApp
+- `empresas.ts` — `fetchEmpresaDoUsuario`, `getWhatsAppDaEmpresa` (ver §5.9)
 - `unidade.ts` — conversão e formatação cm/mm
 - `cidades.ts` — cidades do MVP
 - `padroes.ts` — catálogo de marcas/padrões MDF (tabela `padroes_mdf`)
@@ -115,25 +117,37 @@ CityFilterProvider > UnidadeProvider > RouteGuard > Stack`.
 
 ---
 
-## 4. Schema do Supabase (compartilhado com o app web — não recriar)
+## 4. Schema do Supabase
 
-O schema é administrado a partir do repositório web
-(`achasobra/supabase/sql/*.sql`) e consumido por ambos os apps. Qualquer
-migração nova deve ser feita lá e documentada nos dois lados.
+> ⚠️ **O app web legado (`achasobra`, Next.js) foi aposentado (Fase 0.5
+> da migração de empresas).** Ele não escreve mais no banco. Até essa
+> aposentadoria, o schema era compartilhado e qualquer migração precisava
+> considerar os dois — essa restrição não existe mais. O schema agora é
+> administrado a partir **deste** repositório, em `supabase/sql/*.sql`.
 
 ### `profiles`
 
 `id, nome, empresa, telefone, whatsapp, cidade, estado, foto_url,
 created_at`. Linha criada automaticamente por trigger
-(`on_auth_user_created`) no signup — **o app nunca faz INSERT em
-profiles, só UPDATE**.
+(`handle_new_user`, em `auth.users`) no signup — **o app nunca faz
+INSERT em profiles, só UPDATE**. Desde a migração de empresas (§4.1), o
+mesmo trigger também cria a empresa do usuário.
+
+`profiles.whatsapp` continua existindo e legível por qualquer
+autenticado — é **dado legado**, não a fonte de contato dos anúncios
+(essa é `empresas.whatsapp`, com acesso restrito — ver §4.1 e §5.9).
 
 ### `anuncios`
 
-`id, user_id, nome_cor, categoria, marca, padrao_id, altura, largura,
-espessura, preco, imagens[], status, cidade, estado, descricao,
+`id, user_id, empresa_id, nome_cor, categoria, marca, padrao_id, altura,
+largura, espessura, preco, imagens[], status, cidade, estado, descricao,
 created_at, expira_em, compra_reportada`.
 
+- `user_id`: quem fisicamente criou o anúncio (proveniência). **Imutável
+  por UPDATE** (trigger `anuncios_protege_autoria` — ver §5.9).
+- `empresa_id` (desde a migração de empresas): **dono real** do anúncio.
+  `NOT NULL`. Toda autorização (RLS) e o WhatsApp de contato vêm daqui,
+  não de `user_id`.
 - `altura`/`largura`: **sempre cm** no banco (numeric).
 - `espessura`: **sempre mm** no banco (numeric).
 - `status`: `'disponivel' | 'vendido'`.
@@ -150,10 +164,44 @@ leitura para `anon`/`authenticated`; escrita só via service role.
 `buscarMarcas()`/`buscarPadroes()` em `lib/padroes.ts` consultam essa
 tabela, com fallback estático de 10 marcas se a query falhar/vier vazia.
 
+### 4.1 `empresas` e `empresa_membros` (migração de empresas, Fase 1)
+
+Anúncios pertencem a **empresas** (marcenarias), não a pessoas.
+Marceneiro solo = empresa de 1 dono. **Não existe usuário sem empresa**
+— o trigger de signup garante isso.
+
+**`empresas`**: `id, nome, whatsapp, cidade, estado, criada_por, created_at`.
+`criada_por` é histórico (nullable, `ON DELETE SET NULL`), não
+autorização — quem manda é `empresa_membros.papel`.
+
+**`empresa_membros`**: `id, empresa_id, user_id, papel ('dono' |
+'funcionario'), created_at`. `UNIQUE (empresa_id, user_id)` +
+**índice único parcial `WHERE papel = 'dono'`** — um dono por empresa,
+sempre. A linha do dono é imutável por UPDATE/DELETE de cliente
+autenticado (trigger `protege_dono` — nem remoção, nem rebaixamento, nem
+troca de `user_id`/`empresa_id`). Transferência de posse **não é** um
+UPDATE simples — vai exigir function dedicada (fase futura).
+
+**Ponte temporária (remover na Fase 4, quando existir tela de editar
+empresa):** trigger `profiles_sync_empresa` espelha
+`nome`/`whatsapp`/`cidade`/`estado` do **dono** pra empresa a cada UPDATE
+em `profiles`. Efeito colateral aceito: hoje, editar "Empresa" no perfil
+renomeia a empresa.
+
+**Nota para convites (Fase 4, não implementado):** a policy de INSERT em
+`empresa_membros` cobre o dono convidando; o **aceite** pelo funcionário
+é auto-inserção e não passa nela — vai exigir function `SECURITY
+DEFINER` (ex.: `aceitar_convite(token)`), não um `.insert()` direto.
+
+Ver `lib/empresas.ts` no app: `fetchEmpresaDoUsuario`,
+`getWhatsAppDaEmpresa` (ver §5.9).
+
 ### Storage buckets
 
-- `anuncios-imagens` (público) — path `{user_id}/{anuncio_id}/{timestamp}.webp`
-- `avatares` (público) — path `{user_id}/{timestamp}.webp`
+- `anuncios-imagens` (público) — path **`{empresa_id}/{anuncio_id}/{timestamp}-{indice}.webp`**
+  (mudou na migração de empresas; antes era `{user_id}/...`)
+- `avatares` (público) — path `{user_id}/{timestamp}.webp` (não mudou —
+  avatar é pessoal, não da empresa)
 
 Ambos aceitam `image/jpeg` como content-type mesmo com extensão `.webp`
 no path (decisão herdada do web).
@@ -163,9 +211,8 @@ no path (decisão herdada do web).
 - Confirmação de e-mail **desabilitada** (login imediato após cadastro).
 - Recuperação de senha via PKCE (`resetPasswordForEmail` +
   `exchangeCodeForSession`).
-- Redirect URLs precisam incluir, além dos já configurados pro web:
-  `achasobra://auth/confirm` (nativo) e a URL de produção/preview do
-  Vercel deste app + `/auth/confirm` (web).
+- Redirect URLs precisam incluir: `achasobra://auth/confirm` (nativo) e
+  a URL de produção/preview do Vercel deste app + `/auth/confirm` (web).
 
 ---
 
@@ -267,6 +314,41 @@ além disso pode vir bloqueado em iframes de preview). Usar sempre:
 
 `Alert.alert` com 1 botão (avisos de erro) continua OK.
 
+### 5.9 Posse é da empresa, não da pessoa (migração de empresas, Fase 1)
+
+Desde a migração de empresas, **todo anúncio pertence a uma empresa**
+(`anuncios.empresa_id`), não a um usuário. `user_id` continua existindo
+só como proveniência (quem fisicamente criou) e é **imutável por
+UPDATE**. Consequências no código:
+
+- **Criar anúncio** grava `empresa_id = empresa.id` (do `AuthContext`) —
+  nunca `user_id`. Cidade/estado do anúncio vêm da **empresa**, não do
+  profile de quem cria (com funcionário, herdar do criador seria bug —
+  ele pode morar em outra cidade).
+- **"Meus Anúncios"** filtra por `empresa_id`, não por `user_id` — todo
+  membro vê e gerencia os anúncios da empresa inteira.
+- **Upload de fotos** usa `empresa_id` no path (ver Storage buckets
+  acima), autorizado por `eh_membro(pasta)` na RLS.
+- **WhatsApp do anúncio é `empresas.whatsapp`, nunca `profiles.whatsapp`
+  nem o join do "vendedor".** `lib/empresas.ts#getWhatsAppDaEmpresa` é o
+  **único** ponto do app autorizado a ler essa coluna — todo lugar que
+  precisa do número passa por essa função, nunca por select direto ou
+  join espalhado. Isso existe pra permitir, numa fase futura, trocar o
+  corpo da função por uma chamada RPC `SECURITY DEFINER` (que confere
+  plano, registra o contato e só então devolve o número) **sem tocar em
+  nenhuma tela**.
+- `AuthContext` expõe `empresa` ao lado de `profile`, carregada no mesmo
+  bloco assíncrono fora do callback do `onAuthStateChange` (mesma regra
+  do §5.2 — nada de `await` direto no callback).
+
+**Funções de autorização no banco** (todas `SECURITY DEFINER`, pra não
+recursar RLS): `eh_membro(empresa_id)`, `eh_dono(empresa_id)`,
+`eh_membro_pasta(texto_da_pasta)` (variante pro Storage, com cast
+protegido — pasta não-UUID nega em vez de derrubar o bucket).
+
+Detalhe completo da migração (SQL, decisões, testes de vazamento):
+`supabase/sql/006_empresas.sql` e `docs/migracao-empresas/`.
+
 ---
 
 ## 6. Pipeline de desenvolvimento e deploy
@@ -337,9 +419,10 @@ gerar um APK/AAB ou build iOS: `eas build`, precisa de conta Expo (EAS),
 
 ## 8. Referências
 
-- App web (mesmo backend, lógica de referência):
-  `github.com/matheussperes/achasobra`
-- Schema completo e SQL de migração: `achasobra/supabase/sql/*.sql` e
-  `achasobra/docs/AchaSobra_Base.md`
+- App web legado, aposentado (só como referência histórica de lógica —
+  não escreve mais no banco): `github.com/matheussperes/achasobra`,
+  deploy antigo em https://achasobra.vercel.app
+- Schema deste app: `supabase/sql/*.sql` (neste repositório)
+- Migração de empresas (relatório, SQL, planos de teste):
+  `docs/migracao-empresas/`
 - Deploy web deste app: https://achasobra-app.vercel.app
-- Deploy web do app original: https://achasobra.vercel.app
